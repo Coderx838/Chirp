@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5efe1">
+  <title>Chirp</title>
+  <meta name="description" content="Hide any file inside a short organ solo. The carrier is a real wav file and the bytes come back out unchanged.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Kalam:wght@300;400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="sheet-page">
+
+  <header class="masthead">
+    <a class="brand" href="index.html" aria-label="Chirp, back to the top">
+      <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M6 24c3.5 0 3.5-13 7-13s3.5 26 7 26 3.5-30 7-30 3.5 34 7 34 3.5-23 7-23 3.5 6 7 6"
+              fill="none" stroke="#b4462d" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M6 30c3.5 0 3.5-9 7-9s3.5 18 7 18 3.5-22 7-22 3.5 24 7 24 3.5-16 7-16 3.5 5 7 5"
+              fill="none" stroke="#33567d" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/>
+        <circle cx="41" cy="24" r="2.4" fill="#26231c"/>
+      </svg>
+      <span class="brand-text">
+        <span class="brand-name">Chirp</span>
+        <span class="brand-tag">files, hidden in chirps.</span>
+      </span>
+    </a>
+    <nav aria-label="Sections">
+      <a class="margin-link" href="#encode">make one <span aria-hidden="true">&#8599;</span></a>
+      <a class="margin-link" href="#notes">how it works <span aria-hidden="true">&#8599;</span></a>
+    </nav>
+  </header>
+
+  <main class="page">
+
+    <section class="paper-card taped panel" id="encode">
+      <p class="kicker">step one</p>
+      <h2>Drop a file. Get a Chirp song(its jsut chirp sounds).</h2>
+      <p class="dek">
+        The song(basically chirp sound) is a real wav file. It plays in any player, and it is storing
+        your file the whole time.
+      </p>
+
+      <div class="drop" id="encode-drop" tabindex="0" role="button"
+           aria-label="Drop a file here to encode it into a wav">
+        <svg class="drop-icon" viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M8 30c4 0 4-16 8-16s4 26 8 26 4-30 8-30 4 28 8 28 4-14 8-14"
+                fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <p class="drop-big">drop a file here</p>
+        <p class="drop-small">or click to go looking for one</p>
+        <input type="file" id="encode-input" hidden>
+      </div>
+
+      <div id="encode-result" class="hidden result"></div>
+
+      <div id="wave-wrap" class="hidden">
+        <canvas id="wave-canvas" width="900" height="140" role="img"
+                aria-label="Waveform of the encoded audio"></canvas>
+        <p class="fine wave-caption">the first 40 milliseconds, zoomed in</p>
+        <audio id="player" controls class="hidden player"></audio>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn ghost" id="sample-btn">try it with a sample file</button>
+      </div>
+    </section>
+
+    <section class="paper-card taped panel" id="decode">
+      <p class="kicker">step two</p>
+      <h2>Drop the song. Get the file.</h2>
+      <p class="dek">
+        Same bytes, same name, hash checked. If something went sideways it says so
+        instead of quietly handing you a broken file.
+      </p>
+
+      <div class="drop" id="decode-drop" tabindex="0" role="button"
+           aria-label="Drop a wav file here to decode it back into a file">
+        <svg class="drop-icon" viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M24 6v24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M16 26l8 8 8-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M8 40h32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <p class="drop-big">drop a wav file here</p>
+        <p class="drop-small">or click to pick one off your disk</p>
+        <input type="file" id="decode-input" hidden>
+      </div>
+
+      <div id="decode-result" class="hidden result"></div>
+
+      <div class="actions">
+        <button type="button" class="btn ghost" id="mic-btn">record it from the microphone</button>
+        <span class="fine" id="mic-status"></span>
+      </div>
+    </section>
+
+    <section class="paper-card panel" id="notes">
+      <p class="kicker">how it works</p>
+      <h2>Eight notes is all it takes</h2>
+      <p class="dek">
+        Your file gets chopped into tiny groups of three yes-or-no answers, and
+        each group picks one note out of eight. Eight notes, three answers each,
+        so any piece of your file fits into the tune.
+      </p>
+
+      <div class="note-strip" id="note-strip"></div>
+
+      <div class="lab-note">
+        <p>
+          One second of music carries about 25 bytes of your file. A small file
+          makes a short song, a big file makes a long one.
+        </p>
+        <p>
+          Every song starts with the same twelve notes, and that is how Chirp
+          knows where the music begins. So your file comes back out even if there
+          is noise, a cough, or a bit of silence in front of it.
+        </p>
+      </div>
+    </section>
+
+    <p class="fine-print">
+      The carrier is a plain wav file, it plays anywhere, and it is not
+      encrypted. Built for the
+      <a href="https://crescent.hackclub.com/guides/weird-storage" target="_blank" rel="noopener">weird storage</a> card.
+    </p>
+  </main>
+
+  <script src="js/header.js"></script>
+  <script src="js/wav.js"></script>
+  <script src="js/tone.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

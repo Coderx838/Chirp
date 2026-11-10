@@ -1,0 +1,200 @@
+:root{
+    --paper: #f5efe1;
+    --paper-card: #faf5e8;
+    --paper-note: #fbf7ec;
+    --ink: #26231c;
+    --ink-soft: #595345;
+    --rust: #b4462d;
+    --rust-deep: #8e3421;
+    --cobalt: #33567d;
+    --grid: rgba(64, 58, 46, 0.11);
+    --grid-major: rgba(64, 58, 46, 0.16);
+    --edge:rgba(38, 35, 28, 0, 0.18);
+    --tape: rgba(215, 196, 157, 0.62);
+    --font-hand: "Kalam", "Segoe Print", "Comic Sans MS", cursive;
+    --font-display: "Caveat", "Segoe Print", cursive;    
+}
+
+*,
+*::before,
+*::after{
+    box-sizing: border-box;
+}
+
+html{
+    min-height: 100%;
+    scroll-behavior: smooth;
+}
+
+body{
+    margin: 0;
+    min-height: 100%;
+    font-family: var(--font-hand);
+    color: var(--ink);
+    background-color: var(--paper);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+
+body::before{
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: 
+        linear-gradient(var(--grid-major) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 
+        150px 150px,
+        150px 150px,
+        30px 30px,
+        30px 30px;
+    background-position: -1px -1px;        
+}
+
+body::after{
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+    mix-blend-mode: multiply;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E"); 
+
+}
+
+::selection{
+    background: rgba(180, 70, 45, 0.22);
+    color: var(--ink);
+}
+
+a{
+    color:var(--cobalt);
+    text-underline-offset: 4px;
+}
+
+a:hover {
+    color: var(--rust);
+
+}
+
+:focus-visible{
+    outline: 2px dashed var(--rust);
+    outline-offset: 4px;
+}
+
+.papercard{
+    background: var(--paper-card);
+    border: 1.7px solid var(--ink);
+    border-radius: 4px 7px 3px 6px / 5px 3px 8px 4px;
+    box-shadow: 3px 3px 0 rgba(38, 35, 28, 0.15);
+}
+
+.taped {
+    position: relative;
+}
+
+.taped::before{
+    content: "";
+    position: absolute;
+    top: -11px;
+    left: 50%;
+    width: 74px;
+    height: 21px;
+    margin-left: -37px;
+    background: var(--tape);
+    border: 1px solid rgba(120, 104 ,75 , 0.16);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+    transform: rotate(-2.6deg);
+    pointer-events: none;
+}
+
+/* ----------- masthead -------- */
+
+.masthead {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+    padding: clamp(16px, 3vh, 30px) clamp(16px, 4vw, 52px) 0;
+}
+
+.masthead > * {
+    pointer-events: auto;
+
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.brand-mark {
+    width: clamp(34px, 4.4vw, 46px);
+    height: auto;
+    flex: 0 0 auto;
+}
+
+.brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1;
+
+}
+
+.brand-name{
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 3.6vw, 3rem);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    transform: rotate(-1.2deg);
+    transition: color 0.15s ease;
+
+    
+}
+
+.brand:hover .brand-name {
+    color: var(--rust)
+}
+
+.brand-tag {
+    margin-top: 2px;
+    padding-left: 3px;
+    font-size: 0.74rem;
+    color: var(--ink-soft);
+    letter-spacing: 0.045em;
+    transform: rotate(-0.6deg);
+}
+
+.masthead nav {
+    display: flex;
+    gap: 18px;
+    padding-top: 8px;
+}
+
+.margin-link {
+    position: relative;
+    display: inline-block;
+    padding-bottom: 5px;
+    font-size: clamp(0.95rem, 1.2vw, 1.06rem);
+    color: var(--cobalt);
+    text-decoration: none ;
+    transform: rotate(-0.8deg);
+    transition: color 0.15s ease;
+}
+
+.margin-link::after {
+    
+}
+
+
+
