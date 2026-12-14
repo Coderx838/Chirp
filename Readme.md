@@ -10,8 +10,8 @@
 *(This is where magic happens , yeh ~)*
 
 # Usage:
-- you can access live app on 
-
+- You can access live site [here](coderx838.github.io/Chirp/).
+*(btw you can also clone this repo and then run this locally kind stuff , yeh ik you know how to. hmm yeh)* ＞﹏＜
 
 ---------------------------------------------------------------------------------------------------
 
