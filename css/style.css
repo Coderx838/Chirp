@@ -4,6 +4,7 @@
     --paper-note: #fbf7ec;
     --ink: #26231c;
     --ink-soft: #595345;
+    --ink-faint: #8a8170;
     --rust: #b4462d;
     --rust-deep: #8e3421;
     --cobalt: #33567d;
@@ -193,8 +194,325 @@ a:hover {
 }
 
 .margin-link::after {
+    content:"";
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    height: 9px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 10' preserveAspectRatio='none'%3E%3Cpath d='M2 6 C 22 2, 42 9, 64 5 S 110 2, 138 6' fill='none' stroke='%2333567d' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
     
 }
+
+.margin-link:hover{
+    color: var(--rust);
+}
+
+
+/* ----------------- pages ----------------- */
+
+.page {
+    position: relative;
+    z-index: 10;
+    width: min(880px, calc(100vw - 32px));
+    margin: clamp(26px, 5vh, 54px) auto clamp(40px, 8vh, 90px);
+    display: grid;
+    gap: 30px;
+}
+
+.panel {
+    padding: 26px clamp(18px, 3.4vw, 34px) 24px;
+    scroll-margin-top: 20px;
+}
+
+.kicker {
+    margin: 0 0 4px;
+    font-family: var(--font-display);
+    font-family: 1.15rem;
+    font-weight: 600;
+    color: var(--rust);
+    letter-spacing: 0.04rem;
+    transform: rotate(-1deg);
+}
+
+.panel h2 {
+    margin: 0 0 6px;
+    font-family: var(--font-display);
+    font-size: clamp(1.6rem, 3vw, 2.2rem);
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+.dek {
+    margin: 0 0 18px;
+    max-width: 58ch;
+    color: var(--ink-soft);
+    font-size: 1rem;
+    line-height: 1.15;
+}
+
+/* ----- drop zone -------- */
+
+.drop {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    padding: 30px 18px;
+    text-align: center;
+    cursor: pointer;
+    color: var(--ink-soft);
+    background: var(--paper-note);
+    border: 1.8px dashed var(--ink-faint);
+    border-radius:  5px 3px 6px 4px / 4px  6px 3px 5px;
+    transition:  background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+
+.drop:hover,
+.drop.drag {
+    background: #f3ece0;
+    border-color: var(--rust);
+    transform: rotate(-0.25deg);
+
+}
+
+.drop-icon {
+    width: 54px;
+    height: 54px;
+    color: var(--cobalt);
+    opacity: 0.75s;
+    margin-bottom: 4px;
+}
+
+.drop-big {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    color: var(--ink);
+}
+
+.drop-small {
+    margin: 0;
+    font-size: 0.86rem;
+    color: var(--ink-faint);
+}
+/* ----------- buttons --------------- */
+
+.btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 15px;
+    font-family: var(--font-hand);
+    font-size: 0.98rem;
+    line-height: 1.1;
+    color: var(--ink);
+    background: var(--paper-note);
+    border: 1.6px solid var(--ink);
+    border-radius: 2px 2px 0 rgba(38, 35, 28, 0.18);
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+}
+
+.btn:hover {
+    color: var(--rust);
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 rgba(38, 35, 28, 0.2);
+}
+
+.btn:active {
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0 rgba(38, 35, 28, 0.2);
+}
+
+.btn.ghost {
+    background: transparent;
+    border-style: dashed;
+    box-shadow: none;
+}
+
+.btn.rec {
+    color: var(--rust-deep);
+    border-color: var(--rust);
+    background: rgba(180, 70, 45, 0.12);
+}
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+}
+
+/* --------------- result ---------------------- */
+
+.result {
+    margin-top: 18px;
+    padding: 14px 16px 16px;
+    background: var(--paper-note);
+    border: 1.5px solid var(--edge);
+    border-radius:  3px 6px 3px 6px / 6px 3px 6px 3px;
+}
+
+.stat-row {
+    display: flex;
+    gap: 14px;
+    padding: 4px 0;
+    border-bottom: 1.2px dotted var(--grid-major);
+}
+
+.stat-row:last-of-type{
+    border-bottom: none;
+}
+
+.stat-row .label{
+    flex: 0 0 108px;
+    color: var(--ink-faint);
+    font-size: 0.9rem;
+}
+
+.stat-row .value {
+    color: var(--ink);
+    word-break: break-word;
+}
+
+.mono {
+    font-family: "Courier New", monospace;
+    font-size: 0.82rem;
+}
+
+.ok {
+    color: #4f7d43;
+    font-weight: 700;
+}
+
+.bad {
+    color: var(--rust-deep);
+    font-weight: 700;
+}
+
+
+
+
+#wave-wrap {
+    margin-top: 18px;
+}
+
+#wave-canvas {
+    display: black;
+    width: 100%;
+    height: auto;
+    background: var(--paper-note);
+    border: 1.5px solid var(--edge);
+    border-radius: 4px 7px 3px 6px / 5px 3px 8px 4px;
+}
+
+.player {
+    display: black;
+    width: 100%;
+    margin-top: 12px;
+}
+
+.wave-caption {
+    margin: 4px 0 0;
+    text-align: right;
+}
+
+.note-strip span:span {
+    padding: 1px 12px 3px;
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+    line-height: 1.4;
+    background: var(--paper-note);
+    border: 1.4px solid var(--adge);
+    border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px;
+}
+
+.note-strip span:nth-child(odd){
+    transform: rotate(-0.7deg);
+}
+
+.note-strip span:nth-child(even){
+    transform: rotate(0.5deg);
+}
+
+.lab-note {
+  padding: 14px 16px;
+  background: var(--paper-note);
+  border: 1.5px solid var(--edge);
+  border-left: 3px solid var(--rust);
+  border-radius: 3px 6px 3px 6px / 6px 3px 6px 3px;
+}
+
+.lab-note p {
+  margin: 0 0 10px;
+  max-width: 62ch;
+  line-height: 1.55;
+}
+
+.lab-note p:last-child {
+  margin-bottom: 0;
+}
+
+.note-label {
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+
+.fine {
+  font-size: 0.84rem;
+  color: var(--ink-faint);
+}
+
+.fine-print {
+  margin: 0;
+  text-align: center;
+  font-size: 0.86rem;
+  color: var(--ink-faint);
+}
+
+.hidden {
+  display: none !important;
+}
+
+
+@media (max-width:62px) {
+    .note-strip {
+        gap: 5px;
+    }
+
+    .note-strip span {
+        font-size: 1.05rem;
+        padding: 1px 9px 3px;
+    }
+
+}
+
+@media (max-width: 560px){
+    .masthead {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .masthead nav {
+        padding-top: 0;
+    }
+
+    .stat-row {
+        flex-direction: column;
+        gap: 0;
+    }
+    
+    .stat-row .label {
+        flex: none;
+    }
+}
+
+
+
+
 
 
 
