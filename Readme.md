@@ -10,8 +10,10 @@
 *(This is where magic happens , yeh ~)*
 
 # Usage:
-- You can access live site [here](coderx838.github.io/Chirp/).
+- You can access live site [here](https://coderx838.github.io/Chirp/).
 *(btw you can also clone this repo and then run this locally kind stuff , yeh ik you know how to. hmm yeh)* ＞﹏＜
+
+AI is only used when i had a problem with a bug in code , and except this it is not used anywhere else in project.
 
 ---------------------------------------------------------------------------------------------------
 
