@@ -1,8 +1,4 @@
-// The carrier itself.
-//
-// Bytes go in, a wav comes out, the wav goes back in, the bytes come out
-// again. Eight pitches do the work, three bits per pitch, one pitch every
-// 15 milliseconds.
+// eight pitches, three bits per pitch, one pitch every 15 ms
 
 const TONE_HZ = [440.0, 587.33, 783.99, 1046.5, 1318.51, 1567.98, 2093.0, 2637.02];
 const TONE_BITS = 3;
@@ -14,8 +10,7 @@ const PREAMBLE = [1, 4, 7, 2, 5, 0, 3, 6, 1, 4, 7, 2];
 
 function bytesToBits(bytes) {
   const bits = [];
-  for (let i = 0; i < bytes.length; i++) {
-    const b = bytes[i];
+  for (const b of bytes) {
     for (let j = 7; j >= 0; j--) bits.push((b >> j) & 1);
   }
   return bits;
@@ -32,7 +27,7 @@ function bitsToBytes(bits) {
 }
 
 function bitsToSymbols(bits) {
-  const syms = [];
+  const symbols = [];
   const groups = Math.ceil(bits.length / TONE_BITS);
   for (let i = 0; i < groups; i++) {
     let v = 0;
@@ -40,9 +35,9 @@ function bitsToSymbols(bits) {
       const b = bits[i * TONE_BITS + j];
       v = (v << 1) | (b === undefined ? 0 : b);
     }
-    syms.push(v);
+    symbols.push(v);
   }
-  return syms;
+  return symbols;
 }
 
 function symbolsToBits(symbols) {
@@ -53,13 +48,10 @@ function symbolsToBits(symbols) {
   return bits;
 }
 
-// Bytes to notes, preamble first.
 function encodeBytesToSymbols(bytes) {
-  const data = bitsToSymbols(bytesToBits(bytes));
-  return PREAMBLE.concat(data);
+  return PREAMBLE.concat(bitsToSymbols(bytesToBits(bytes)));
 }
 
-// Notes back into bytes. The preamble is dropped on the way in, not here.
 function symbolsToBytes(symbols) {
   return bitsToBytes(symbolsToBits(symbols));
 }
@@ -69,12 +61,9 @@ function symbolCountForBytes(byteCount) {
 }
 
 function durationForBytes(byteCount, sampleRate) {
-  const syms = symbolCountForBytes(byteCount);
-  return (LEAD_SECONDS + TAIL_SECONDS + syms * SYMBOL_SECONDS) * sampleRate;
+  return (LEAD_SECONDS + TAIL_SECONDS + symbolCountForBytes(byteCount) * SYMBOL_SECONDS) * sampleRate;
 }
 
-// Notes to raw sound. Phase is carried across from one note to the next so
-// the tone does not click at the seams, and every note fades in and out.
 function modulate(symbols, sampleRate) {
   const S = Math.max(1, Math.round(SYMBOL_SECONDS * sampleRate));
   const fade = Math.max(1, Math.round(FADE_SECONDS * sampleRate));
@@ -96,8 +85,6 @@ function modulate(symbols, sampleRate) {
   return out;
 }
 
-// The Hann window gets multiplied against every sample of every goertzel run,
-// so it gets built once and kept around.
 const WINDOW_CACHE = new Map();
 function hannWindow(length) {
   let w = WINDOW_CACHE.get(length);
@@ -110,8 +97,7 @@ function hannWindow(length) {
   return w;
 }
 
-// How loud is one frequency inside this window. Goertzel, because it only
-// cares about the single bin we ask about.
+// goertzel only cares about the one bin we ask for
 function goertzel(samples, offset, length, freq, sampleRate) {
   const omega = (2 * Math.PI * freq) / sampleRate;
   const coeff = 2 * Math.cos(omega);
@@ -145,7 +131,6 @@ function classifySymbol(samples, sampleRate, start, S, len) {
   return best;
 }
 
-// Out of the twelve preamble notes, how many did we get right.
 function preambleScore(samples, sampleRate, start, S, len) {
   let hits = 0;
   for (let i = 0; i < PREAMBLE.length; i++) {
@@ -155,11 +140,6 @@ function preambleScore(samples, sampleRate, start, S, len) {
   return hits;
 }
 
-// Audio back into notes.
-//
-// The loudest part of the file only tells us roughly where the notes start,
-// and roughly is not good enough, so we wander around that guess until the
-// preamble lines up and then walk away from it one sample at a time.
 function demodulate(samples, sampleRate) {
   const S = Math.max(1, Math.round(SYMBOL_SECONDS * sampleRate));
   const frame = Math.max(16, Math.round(sampleRate * 0.002));
@@ -187,11 +167,9 @@ function demodulate(samples, sampleRate) {
   }
   if (firstActive < 0) throw new Error("No tones found — is this a Chirp file?");
 
-  // rough start: first frame with real energy
+  // the loudest frame only gives a rough start, so hunt for the preamble
   const rough = firstActive * frame;
   const searchLen = Math.max(16, Math.round(S * 0.3));
-
-  // walk outwards from the rough guess, first hit with a perfect preamble wins
   let best = null;
   for (let step = 0; step <= S * 2; step += 4) {
     const offsets = step === 0 ? [0] : [step, -step];
@@ -208,7 +186,6 @@ function demodulate(samples, sampleRate) {
   }
   if (!best) throw new Error("No tones found — is this a Chirp file?");
 
-  // fine pass around the winner, one sample at a time
   for (let d = -3; d <= 3; d++) {
     const off = best.off + d;
     if (off < 0 || off + PREAMBLE.length * S > samples.length) continue;
