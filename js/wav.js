@@ -1,6 +1,7 @@
 //wav.js
 
 
+// 44 byte header, then the samples as little endian 16 bit
 function writeWav(samples, sampleRate){
     const dataSize = samples.length * 2;
     const buf = new ArrayBuffer(44 + dataSize);
@@ -8,6 +9,7 @@ function writeWav(samples, sampleRate){
     const tag = (off, s) => {
         for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
     };
+
     tag(0, "RIFF");
     view.setUint32(4, 36 + dataSize, true);
     tag(8, "WAVE");
@@ -23,10 +25,11 @@ function writeWav(samples, sampleRate){
     view.setUint32(40, dataSize, true);
 
 
-    for (let i = 0, off = 44; i < samples.length; i++, off += 2){
-        let s = samples[i];
-        s = s < -1 ? -1 : s > 1 ? 1 : s;
+    let off = 44;
+    for (const sample of samples){
+        const s = sample < -1 ? -1 : sample > 1 ? 1 : sample;
         view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        off += 2;
     }
     return new Uint8Array(buf);
 }
@@ -44,6 +47,7 @@ function parseWav(bytes){
         );
     if (tag(0) !== "RIFF" || tag(8) !== "WAVE") throw new Error("Not a WAV file");
 
+    // walk the chunks, we only care about fmt and data
     let fmt = null;
     let dataOff = -1;
     let dataLen = 0;
@@ -51,43 +55,43 @@ function parseWav(bytes){
     while (off + 8 <= bytes.length){
         const id = tag(off);
         const size = view.getUint32(off + 4, true);
-        const body = off + 8;
         if (id === "fmt "){
             fmt = {
-                format: view.getUint16(body, true),
-                channels: view.getUint16(body + 2, true),
-                sampleRate: view.getUint32(body + 4, true),
-                bits: view.getUint16(body + 14, true),
+                format: view.getUint16(off + 8, true),
+                channels: view.getUint16(off + 10, true),
+                sampleRate: view.getUint32(off + 12, true),
+                bits: view.getUint16(off + 22, true),
             };
         } else if (id === "data"){
-            dataOff = body;
-            dataLen = Math.min(size, bytes.length - body);
+            dataOff = off + 8;
+            dataLen = Math.min(size, bytes.length - dataOff);
         }
-        off = body + size + (size % 2);
+        off += 8 + size + (size % 2);
     }
     if (!fmt) throw new Error("WAV file has no fmt chunk");
     if (dataOff < 0) throw new Error("WAV file has no data chunk");
     if (fmt.format !== 1 && fmt.format !== 3 && fmt.format !== 0xfffe)
         throw new Error("Unsupported WAV encoding (need PCM)");
 
+    // only the first channel is read, that is all chirp ever writes
     const channels = Math.max(1, fmt.channels);
     const bytesPerSample = fmt.bits / 8;
     const frames = Math.floor(dataLen / (bytesPerSample * channels));
     const out = new Float32Array(frames);
-    for (let i = 0; i < frames; i++){
-        const base = dataOff + i * bytesPerSample * channels;
-        let v = 0;
-        if (fmt.bits === 16) v = view.getInt16(base, true) / 32768;
-        else if (fmt.bits === 8) v = (view.getUint8(base) - 128) / 128;
-        else if (fmt.bits === 24){
-            const b0 = view.getUint8(base);
-            const b1 = view.getUint8(base + 1);
-            const b2 = view.getUint8(base + 2);
-            let val = (b2 << 16) | (b1 << 8) | b0;
+
+    const readSample = (base) => {
+        if (fmt.bits === 16) return view.getInt16(base, true) / 32768;
+        if (fmt.bits === 8) return (view.getUint8(base) - 128) / 128;
+        if (fmt.bits === 24){
+            let val = view.getUint8(base) | (view.getUint8(base + 1) << 8) | (view.getUint8(base + 2) << 16);
             if (val & 0x800000) val -= 0x1000000;
-            v = val / 8388608;
-        } else if (fmt.bits === 32) v = view.getFloat32(base, true);
-        out[i] = v;
-    }
+            return val / 8388608;
+        }
+        if (fmt.bits === 32) return view.getFloat32(base, true);
+        return 0;
+    };
+
+    for (let i = 0; i < frames; i++)
+        out[i] = readSample(dataOff + i * bytesPerSample * channels);
     return { samples: out, sampleRate: fmt.sampleRate, channels: fmt.channels, bits: fmt.bits };
 }

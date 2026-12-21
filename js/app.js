@@ -4,17 +4,21 @@
 const $ = (s) => document.querySelector(s);
 const SAMPLE_RATE = 44100;
 
+
 async function sha256(bytes){
-    const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-    const buf = await crypto.subtle.digest("SHA-256", view);
-    return new Uint8Array(buf);
+    const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    const digest = await crypto.subtle.digest("SHA-256", data);
+    return new Uint8Array(digest);
 }
 
 function hex(u8){
-    return Array.from(u8, (b) => b.toString(16).padStart(2, "0")).join("");
+    let s = "";
+    for (const b of u8) s += b.toString(16).padStart(2, "0");
+    return s;
 }
 
 
+// gzip only if the browser has it, the caller decides if it is worth keeping
 async function tryGzip(bytes){
     if (typeof CompressionStream === "undefined") return null;
     try {
@@ -44,16 +48,24 @@ function esc(s){
 
 function humanTime(sec){
     const m = Math.floor(sec / 60);
-    return m ? m + "m " + (sec - m * 60).toFixed(1) + "s" : sec.toFixed(1) + "s";
+    const s = sec - m * 60;
+    return m > 0 ? m + "m " + s.toFixed(1) + "s" : s.toFixed(1) + "s";
 }
 
-// the hash we store is the hash of the original file, before gzip
+function row(label, value, cls){
+    return '<div class="stat-row"><span class="label">' + label +
+        '</span><span class="value' + (cls ? " " + cls : "") + '">' + value + "</span></div>";
+}
+
+
+// the header keeps the hash of the original file, before gzip, so if the
+// payload does not hash to it the payload was gzipped and we unzip here
 async function unpackFile(data, hash8){
     let original = new Uint8Array(data);
     const raw = await sha256(original);
     if (hex(raw.slice(0, 8)) !== hex(hash8)){
-        const maybe = await tryGunzip(original);
-        if (maybe) original = maybe;
+        const unzipped = await tryGunzip(original);
+        if (unzipped) original = unzipped;
     }
     const hash = await sha256(original);
     return { original, hash, match: hex(hash.slice(0, 8)) === hex(hash8) };
@@ -62,23 +74,25 @@ async function unpackFile(data, hash8){
 
 let wavUrl = null;
 
+
 function drawWave(samples){
     const canvas = $("#wave-canvas");
     const ctx = canvas.getContext("2d");
     const w = canvas.width;
     const h = canvas.height;
+    const mid = h / 2;
+    const amp = mid - 6;
     ctx.clearRect(0, 0, w, h);
 
-    // a short slice, sample by sample, or the notes blur into one block
-    const step = 2;
-    const last = Math.min(samples.length, w * step);
+    // one pixel every two samples, so the notes stay visible instead of
+    // turning into a solid block of loudness
     ctx.strokeStyle = "#33567d";
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = 0; x < w; x++){
-        const i = x * step;
-        if (i >= last) break;
-        const y = h / 2 - (samples[i] || 0) * (h / 2 - 6);
+        const i = x * 2;
+        if (i >= samples.length) break;
+        const y = mid - (samples[i] || 0) * amp;
         if (x === 0) ctx.moveTo(x + 0.5, y);
         else ctx.lineTo(x + 0.5, y);
     }
@@ -86,8 +100,8 @@ function drawWave(samples){
 
     ctx.strokeStyle = "rgba(64, 58, 46, 0.16)";
     ctx.beginPath();
-    ctx.moveTo(0, h / 2 + 0.5);
-    ctx.lineTo(w, h / 2 + 0.5);
+    ctx.moveTo(0, mid + 0.5);
+    ctx.lineTo(w, mid + 0.5);
     ctx.stroke();
 }
 
@@ -95,8 +109,10 @@ function drawWave(samples){
 async function doEncode(file){
     const bytes = new Uint8Array(await file.arrayBuffer());
     const hash = await sha256(bytes);
-    const compressed = await tryGzip(bytes);
-    const payload = compressed && compressed.length < bytes.length ? compressed : bytes;
+
+    // text shrinks, jpegs and music do not, so keep whichever is smaller
+    const zipped = await tryGzip(bytes);
+    const payload = zipped && zipped.length < bytes.length ? zipped : bytes;
 
     const header = packHeader(file.name, payload.length, hash.slice(0, 8));
     const total = new Uint8Array(header.length + payload.length);
@@ -121,13 +137,13 @@ async function doEncode(file){
 function showEncodeResult(name, size, wavSize, notes, hash){
     const el = $("#encode-result");
     el.classList.remove("hidden");
-    el.innerHTML = `
-    <div class="stat-row"><span class="label">file</span><span class="value">${esc(name)}</span></div>
-    <div class="stat-row"><span class="label">size</span><span class="value">${size} bytes</span></div>
-    <div class="stat-row"><span class="label">audio</span><span class="value">${humanTime(wavSize / 2 / SAMPLE_RATE)} of chirps</span></div>
-    <div class="stat-row"><span class="label">notes</span><span class="value">${notes} tones</span></div>
-    <div class="stat-row"><span class="label">sha-256</span><span class="value mono">${hex(hash).slice(0, 32)}...</span></div>
-    <div class="actions"><button type="button" class="btn" id="dl-wav">download the wav</button></div>`;
+    el.innerHTML =
+        row("file", esc(name)) +
+        row("size", size + " bytes") +
+        row("audio", humanTime(wavSize / 2 / SAMPLE_RATE) + " of chirps") +
+        row("notes", notes + " tones") +
+        row("sha-256", hex(hash).slice(0, 32) + "...", "mono") +
+        '<div class="actions"><button type="button" class="btn" id="dl-wav">download the wav</button></div>';
     $("#dl-wav").onclick = () => {
         const a = document.createElement("a");
         a.href = wavUrl;
@@ -138,10 +154,9 @@ function showEncodeResult(name, size, wavSize, notes, hash){
 
 
 async function doDecode(wavBytes){
-    const parsed = parseWav(wavBytes);
-    const out = demodulate(parsed.samples, parsed.sampleRate);
-    const bytes = symbolsToBytes(out.dataSymbols);
-    const header = unpackHeader(bytes);
+    const wav = parseWav(wavBytes);
+    const tones = demodulate(wav.samples, wav.sampleRate);
+    const header = unpackHeader(symbolsToBytes(tones.dataSymbols));
     const { original, hash, match } = await unpackFile(header.data, header.hash8);
     showDecodeResult(header.name, original.length, hash, match, original);
 }
@@ -152,12 +167,12 @@ function showDecodeResult(name, size, hash, match, data){
     const status = match
         ? '<span class="ok">hash verified, nothing lost</span>'
         : '<span class="bad">hash mismatch, something got mangled</span>';
-    el.innerHTML = `
-    <div class="stat-row"><span class="label">file</span><span class="value">${esc(name)}</span></div>
-    <div class="stat-row"><span class="label">size</span><span class="value">${size} bytes</span></div>
-    <div class="stat-row"><span class="label">sha-256</span><span class="value mono">${hex(hash).slice(0, 32)}...</span></div>
-    <div class="stat-row"><span class="label">status</span><span class="value">${status}</span></div>
-    <div class="actions"><button type="button" class="btn" id="dl-file">download the file</button></div>`;
+    el.innerHTML =
+        row("file", esc(name)) +
+        row("size", size + " bytes") +
+        row("sha-256", hex(hash).slice(0, 32) + "...", "mono") +
+        row("status", status) +
+        '<div class="actions"><button type="button" class="btn" id="dl-file">download the file</button></div>';
     $("#dl-file").onclick = () => {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([data]));
@@ -170,14 +185,13 @@ function showDecodeResult(name, size, hash, match, data){
 function wireDrop(zoneSel, inputSel, handler){
     const zone = $(zoneSel);
     const input = $(inputSel);
-    const open = () => input.click();
+    const pick = () => input.click();
 
-    zone.addEventListener("click", open);
+    zone.addEventListener("click", pick);
     zone.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " "){
-            e.preventDefault();
-            open();
-        }
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        pick();
     });
     input.addEventListener("change", () => {
         if (input.files[0]) handler(input.files[0]);
@@ -213,8 +227,8 @@ wireDrop("#decode-drop", "#decode-input", async (file) => {
 });
 
 
-// the microphone one. play the wav out loud, record the room, decode it.
-// works in a quiet room, a laptop fan is not a quiet room.
+// the microphone one: play the wav out loud, record the room, decode that.
+// fine in a quiet room, a laptop fan is not a quiet room
 let recorder = null;
 let chunks = [];
 
@@ -242,8 +256,8 @@ $("#mic-btn").onclick = async () => {
                 const blob = new Blob(chunks, { type: recorder.mimeType });
                 const ctx = new (window.AudioContext || window.webkitAudioContext)();
                 const buffer = await ctx.decodeAudioData(await blob.arrayBuffer());
-                const out = demodulate(buffer.getChannelData(0), buffer.sampleRate);
-                const header = unpackHeader(symbolsToBytes(out.dataSymbols));
+                const tones = demodulate(buffer.getChannelData(0), buffer.sampleRate);
+                const header = unpackHeader(symbolsToBytes(tones.dataSymbols));
                 const { original, hash, match } = await unpackFile(header.data, header.hash8);
                 showDecodeResult(header.name, original.length, hash, match, original);
                 status.textContent = "done";

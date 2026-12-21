@@ -10,10 +10,15 @@ const LEAD_SECONDS = 0.03;
 const TAIL_SECONDS = 0.05;
 const PREAMBLE = [1, 4, 7, 2, 5, 0, 3, 6, 1, 4, 7, 2];
 
+
 function bytesToBits(bytes){
-    const bits = [];
+    const bits = new Array(bytes.length * 8);
+    let n = 0;
     for (const b of bytes){
-        for (let j = 7; j >= 0; j--) bits.push((b >> j) & 1);
+        for (let j = 7; j >= 0; j--){
+            bits[n] = (b >> j) & 1;
+            n++;
+        }
     }
     return bits;
 }
@@ -22,22 +27,23 @@ function bitsToBytes(bits){
     const out = new Uint8Array(Math.floor(bits.length / 8));
     for (let i = 0; i < out.length; i++){
         let v = 0;
-        for (let j = 0; j < 8; j++) v = ((v << 1) | bits[i * 8 + j]) & 0xff;
+        for (let j = i * 8; j < i * 8 + 8; j++) v = v * 2 + bits[j];
         out[i] = v;
     }
     return out;
 }
 
 
+// three bits make one note, and a tail too short to be three bits gets zero
+// padded, which is why the byte count has to line up later on
 function bitsToSymbols(bits){
+    const padded = bits.slice();
+    while (padded.length % TONE_BITS) padded.push(0);
+
     const symbols = [];
-    const groups = Math.ceil(bits.length / TONE_BITS);
-    for (let i = 0; i < groups; i++){
+    for (let i = 0; i < padded.length; i += TONE_BITS){
         let v = 0;
-        for (let j = 0; j < TONE_BITS; j++){
-            const b = bits[i * TONE_BITS + j];
-            v = (v << 1) | (b === undefined ? 0 : b);
-        }
+        for (let j = 0; j < TONE_BITS; j++) v = v * 2 + padded[i + j];
         symbols.push(v);
     }
     return symbols;
@@ -46,10 +52,12 @@ function bitsToSymbols(bits){
 function symbolsToBits(symbols){
     const bits = [];
     for (const s of symbols){
-        for (let j = TONE_BITS - 1; j >= 0; j--) bits.push((s >> j) & 1);
+        for (let mask = 1 << (TONE_BITS - 1); mask > 0; mask >>= 1)
+            bits.push(s & mask ? 1 : 0);
     }
     return bits;
 }
+
 
 function encodeBytesToSymbols(bytes){
     return PREAMBLE.concat(bitsToSymbols(bytesToBits(bytes)));
@@ -68,70 +76,72 @@ function durationForBytes(byteCount, sampleRate){
 }
 
 
-// the actual sound. phase keeps going between notes so they dont click
+// the actual sound. phase carries over from note to note so the seams dont
+// click, and each note fades in and out on its own
 function modulate(symbols, sampleRate){
     const S = Math.max(1, Math.round(SYMBOL_SECONDS * sampleRate));
     const fade = Math.max(1, Math.round(FADE_SECONDS * sampleRate));
     const lead = Math.round(LEAD_SECONDS * sampleRate);
     const tail = Math.round(TAIL_SECONDS * sampleRate);
     const out = new Float32Array(lead + symbols.length * S + tail);
+
     let phase = 0;
-    for (let s = 0; s < symbols.length; s++){
-        const f = TONE_HZ[symbols[s]];
-        const start = lead + s * S;
+    for (let k = 0; k < symbols.length; k++){
+        const hz = TONE_HZ[symbols[k]];
+        const start = lead + k * S;
         for (let i = 0; i < S; i++){
             let env = 1;
             if (i < fade) env = i / fade;
-            else if (i >= S - fade) env = Math.max(0, (S - i) / fade);
+            else if (i > S - fade) env = (S - i) / fade;
             out[start + i] = 0.6 * env * Math.sin(phase);
-            phase += (2 * Math.PI * f) / sampleRate;
+            phase += (2 * Math.PI * hz) / sampleRate;
         }
     }
     return out;
 }
 
 
-// the window gets made a thousand times over, so build it once and keep it
-const WINDOW_CACHE = new Map();
+// the window is the same every time for a given length, so build it once
+const WINDOW_CACHE = [];
 function hannWindow(length){
-    let w = WINDOW_CACHE.get(length);
-    if (!w){
-        w = new Float32Array(length);
-        for (let i = 0; i < length; i++)
-            w[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (length - 1));
-        WINDOW_CACHE.set(length, w);
-    }
+    if (WINDOW_CACHE[length]) return WINDOW_CACHE[length];
+    const w = new Float32Array(length);
+    for (let i = 0; i < length; i++)
+        w[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (length - 1));
+    WINDOW_CACHE[length] = w;
     return w;
 }
 
-// how loud is one freq in this window. goertzel, only asks about one bin
+// how loud is one freq in this window. goertzel, because we only ever ask
+// about a single bin
 function goertzel(samples, offset, length, freq, sampleRate){
     const omega = (2 * Math.PI * freq) / sampleRate;
     const coeff = 2 * Math.cos(omega);
     const w = hannWindow(length);
-    let s1 = 0;
-    let s2 = 0;
+
+    let prev = 0;
+    let prev2 = 0;
     for (let i = 0; i < length; i++){
-        const x = (samples[offset + i] || 0) * w[i];
-        const s0 = x + coeff * s1 - s2;
-        s2 = s1;
-        s1 = s0;
+        const cur = (samples[offset + i] || 0) * w[i] + coeff * prev - prev2;
+        prev2 = prev;
+        prev = cur;
     }
-    const real = s1 - s2 * Math.cos(omega);
-    const imag = s2 * Math.sin(omega);
+    const real = prev - prev2 * Math.cos(omega);
+    const imag = prev2 * Math.sin(omega);
     return Math.sqrt(real * real + imag * imag) / length;
 }
 
+// which of the eight notes wins in this slice
 function classifySymbol(samples, sampleRate, start, S, len){
-    const a = Math.round(S * 0.15);
     const width = len || Math.max(8, Math.round(S * 0.7));
-    const off = start + a;
+    const off = start + Math.round(S * 0.15);
+
     let best = 0;
     let bestMag = -1;
     for (let t = 0; t < TONE_HZ.length; t++){
-        const m = goertzel(samples, off, width, TONE_HZ[t], sampleRate);
-        if (m > bestMag){
-            bestMag = m;
+        const mag = goertzel(samples, off, width, TONE_HZ[t], sampleRate);
+        if (mag > bestMag){
+            bestMag = mag;
             best = t;
         }
     }
@@ -150,54 +160,52 @@ function preambleScore(samples, sampleRate, start, S, len){
 
 
 // audio back into notes.
-// the loudest bit only says roughly where the notes start, and roughly is not
-// good enough, so wander around that guess till the preamble lines up, then
-// walk in one sample at a time.
+//
+// the loudest part of the file only says roughly where the notes start, and
+// roughly is not good enough, so we hunt around that guess until the preamble
+// lines up, then walk in one sample at a time.
 function demodulate(samples, sampleRate){
     const S = Math.max(1, Math.round(SYMBOL_SECONDS * sampleRate));
     const frame = Math.max(16, Math.round(sampleRate * 0.002));
-    let peak = 0;
+
+    // rms in little frames, to find where the sound actually starts
     const env = [];
+    let peak = 0;
     for (let i = 0; i + frame <= samples.length; i += frame){
         let sum = 0;
-        for (let j = 0; j < frame; j++){
-            const v = samples[i + j];
-            sum += v * v;
-        }
+        for (let j = 0; j < frame; j++) sum += samples[i + j] * samples[i + j];
         const rms = Math.sqrt(sum / frame);
         env.push(rms);
         if (rms > peak) peak = rms;
     }
     if (peak <= 1e-6) throw new Error("No audio found in that file");
 
-    const thresh = peak * 0.25;
-    let firstActive = -1;
+    let first = -1;
     for (let f = 0; f < env.length; f++){
-        if (env[f] > thresh){
-            firstActive = f;
+        if (env[f] > peak * 0.25){
+            first = f;
             break;
         }
     }
-    if (firstActive < 0) throw new Error("No tones found — is this a Chirp file?");
+    if (first < 0) throw new Error("No tones found — is this a Chirp file?");
 
-    const rough = firstActive * frame;
+    const rough = first * frame;
     const searchLen = Math.max(16, Math.round(S * 0.3));
+
+    // walk outwards from the guess, a perfect preamble wins right away
     let best = null;
-    for (let step = 0; step <= S * 2; step += 4){
-        const offsets = step === 0 ? [0] : [step, -step];
-        for (const d of offsets){
-            const off = rough + d;
+    hunt:
+    for (let d = 0; d <= S * 2; d += 4){
+        for (const off of d ? [rough + d, rough - d] : [rough]){
             if (off < 0 || off + PREAMBLE.length * S > samples.length) continue;
             const score = preambleScore(samples, sampleRate, off, S, searchLen);
             if (!best || score > best.score) best = { score, off };
-            if (score === PREAMBLE.length){
-                step = S * 2 + 1;
-                break;
-            }
+            if (score === PREAMBLE.length) break hunt;
         }
     }
     if (!best) throw new Error("No tones found — is this a Chirp file?");
 
+    // then the fine pass, one sample at a time around the winner
     for (let d = -3; d <= 3; d++){
         const off = best.off + d;
         if (off < 0 || off + PREAMBLE.length * S > samples.length) continue;
@@ -207,10 +215,11 @@ function demodulate(samples, sampleRate){
     if (best.score < PREAMBLE.length)
         throw new Error("No tone pattern found — is this a Chirp file?");
 
-    const count = Math.floor((samples.length - best.off) / S);
     const symbols = [];
+    const count = Math.floor((samples.length - best.off) / S);
     for (let k = 0; k < count; k++)
         symbols.push(classifySymbol(samples, sampleRate, best.off + k * S, S));
+
     return {
         symbols,
         dataSymbols: symbols.slice(PREAMBLE.length),
