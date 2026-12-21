@@ -13,7 +13,7 @@
 - You can access live site [here](https://coderx838.github.io/Chirp/).
 *(btw you can also clone this repo and then run this locally kind stuff , yeh ik you know how to. hmm yeh)* ＞﹏＜
 
-AI is only used when i had a problem with a bug in code , and except this it is not used anywhere else in project.
+AI is used when i had a problem with a bug in code and some logical(mathematical, i didn't had much time to do it myself and i was stuck) issues in code , except these it is not used anywhere else in project.
 
 ---------------------------------------------------------------------------------------------------
 
